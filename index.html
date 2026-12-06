@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Diddle's Island Quest</title>
+<meta name="description" content="A little Diddle turns into a person, helps Mira learn to Glide, and flies across the islands to bring everyone home.">
+<meta name="theme-color" content="#43b8a0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta property="og:title" content="Diddle's Island Quest">
+<meta property="og:description" content="Help Mira, learn to Glide, and bring everyone home.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
+</head>
+<body>
+<style>
+/* Layout: the game window on the left with dialog and banner over it, controls under it; the quest log and island map in a side panel that stacks below on phones. */
+:root{
+  --bg:#e8f3f4; --ink:#22343a; --muted:#5d7379; --card:#fbfefe; --line:#cfe3e5; --well:#ddeeef;
+  --accent:#ff8a5c; --accent-ink:#ffffff; --glow:#43b8a0; --done:#43a36a;
+  --display:"Fredoka","Baloo 2","Trebuchet MS",system-ui,sans-serif;
+  --body:"Nunito","Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#13202a; --ink:#e7f2f3; --muted:#9fb6bb; --card:#1c2b35; --line:#2f4450; --well:#172530;
+  --accent:#ff9a70; --accent-ink:#2a140b; --glow:#6fd8c0; --done:#6cc98d; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#13202a; --ink:#e7f2f3; --muted:#9fb6bb; --card:#1c2b35; --line:#2f4450; --well:#172530;
+  --accent:#ff9a70; --accent-ink:#2a140b; --glow:#6fd8c0; --done:#6cc98d; color-scheme:dark;
+}
+*{box-sizing:border-box}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 36px}
+.wrap{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(26px,5.5vw,38px);line-height:1.05;margin:0;text-wrap:balance}
+h1 span{color:var(--accent)}
+.sub{margin:4px 0 0;color:var(--muted)}
+.newgame{font:700 13px var(--body);color:var(--muted);background:none;border:1.5px solid var(--line);border-radius:999px;padding:6px 14px;cursor:pointer}
+.newgame:hover,.newgame:focus-visible{color:var(--accent);border-color:var(--accent);outline:none}
+.newgame.armed{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+
+.main{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px;align-items:start}
+@media (max-width:760px){.main{grid-template-columns:minmax(0,1fr)}}
+.game{display:flex;flex-direction:column;gap:10px;min-width:0}
+.screen{position:relative;border-radius:22px;overflow:hidden;border:3px solid var(--line);background:#4fa8d8;aspect-ratio:4/3;max-width:100%}
+canvas#view{display:block;width:100%;height:100%;touch-action:none}
+.dialog{position:absolute;left:3%;right:3%;bottom:4%;background:var(--card);color:var(--ink);border:3px solid var(--ink);border-radius:16px;padding:10px 14px 8px;cursor:pointer;
+  box-shadow:0 6px 0 rgba(0,0,0,.18)}
+.dialog .who{font-family:var(--display);font-weight:600;font-size:15px;color:var(--accent);min-height:1px}
+.dialog p{margin:2px 0 4px;font-size:clamp(14px,2.4vw,17px);font-weight:700;line-height:1.4}
+.dialog .next{display:block;text-align:right;font-size:11.5px;font-weight:800;color:var(--muted);letter-spacing:.05em;text-transform:uppercase}
+.banner{position:absolute;left:50%;top:12px;transform:translate(-50%,-160%);background:var(--card);color:var(--ink);border:2px solid var(--accent);border-radius:14px;
+  padding:6px 16px;font-weight:800;max-width:92%;text-align:center;transition:transform .35s cubic-bezier(.3,1.4,.5,1);pointer-events:none}
+.banner.show{transform:translate(-50%,0)}
+.banner.isle{font-family:var(--display);font-weight:600;font-size:20px}
+
+.controls{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.dpad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:4px}
+.dpad button,.abtn{font:800 20px var(--display);color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:14px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+.dpad button:active,.dpad button.on,.abtn:active{background:var(--well);border-color:var(--accent)}
+.dpad button:focus-visible,.abtn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.dpad .u{grid-area:1/2}.dpad .l{grid-area:2/1}.dpad .r{grid-area:2/3}.dpad .d{grid-area:3/2}
+.keys{color:var(--muted);font-size:13px;text-align:center;flex:1;min-width:0}
+.keys kbd{font:800 12px var(--body);background:var(--card);border:1.5px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:1px 6px}
+.abtn{width:84px;height:84px;border-radius:50%;background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-size:16px;line-height:1.1}
+
+.panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.box{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:12px 14px}
+.box h2{font-family:var(--display);font-weight:600;font-size:19px;margin:0 0 6px}
+.quests{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.quests li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;align-items:start;font-weight:700;font-size:14px}
+.quests li i{width:18px;height:18px;border-radius:6px;border:2px solid var(--line);margin-top:2px;display:grid;place-items:center;font-style:normal;font-size:12px;color:var(--card)}
+.quests li.done{color:var(--muted)}
+.quests li.done span{text-decoration:line-through}
+.quests li.done i{background:var(--done);border-color:var(--done)}
+.ability{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800}
+.chip{font-size:11px;letter-spacing:.07em;text-transform:uppercase;padding:2px 9px;border-radius:999px;border:1.5px solid currentColor}
+.chip.locked{color:var(--muted)}.chip.on{color:var(--glow)}
+.ability p{margin:0;font-weight:600;color:var(--muted);font-size:13px}
+.save-code{font:700 20px var(--display);letter-spacing:.06em;background:var(--well);border:2px dashed var(--line);border-radius:12px;padding:8px 10px;text-align:center;word-break:break-all;user-select:all}
+.row2{display:flex;gap:6px;margin-top:8px}
+.row2 input{flex:1;min-width:0;font:700 14px var(--body);color:var(--ink);background:var(--well);border:2px solid var(--line);border-radius:10px;padding:7px 9px;text-transform:uppercase}
+.row2 input:focus{outline:none;border-color:var(--accent)}
+.sbtn{font:800 13px var(--body);color:var(--ink);background:var(--well);border:2px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+.sbtn:hover,.sbtn:focus-visible{border-color:var(--accent);outline:none}
+.sbtn.main{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);width:100%;font-size:14px;padding:9px}
+.snote{margin:6px 0 0;font-size:12.5px;font-weight:600;color:var(--muted)}
+.snote.err{color:var(--accent)}
+canvas#map{display:block;width:100%;max-width:100%;aspect-ratio:64/44;border-radius:12px;background:#4fa8d8}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;font-weight:700;color:var(--muted);margin-top:6px}
+.legend b{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:0}
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Diddle's <span>Island Quest</span></h1>
+      <p class="sub">Everyone has vanished. Help Mira, learn to Glide, and fly across the islands to bring them home.</p>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span id="cloud" style="font-size:12.5px;font-weight:700;color:var(--muted)">Saved on this device</span><button class="newgame" id="newgame" type="button">New game</button></div>
+  </header>
+
+  <div class="main">
+    <div class="game">
+      <div class="screen">
+        <canvas id="view" width="640" height="480" aria-label="Game world"></canvas>
+        <div class="banner" id="banner" role="status" aria-live="polite"></div>
+        <div class="dialog" id="dlg" hidden>
+          <div class="who" id="who"></div>
+          <p id="line"></p>
+          <span class="next">Tap, Space or A</span>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="dpad" aria-label="Move">
+          <button class="u" type="button" data-d="up" aria-label="Up">▲</button>
+          <button class="l" type="button" data-d="left" aria-label="Left">◀</button>
+          <button class="r" type="button" data-d="right" aria-label="Right">▶</button>
+          <button class="d" type="button" data-d="down" aria-label="Down">▼</button>
+        </div>
+        <div class="keys">Move with <kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or <kbd>WASD</kbd>.<br>Talk and continue with <kbd>Space</kbd>.</div>
+        <button class="abtn" id="abtn" type="button">A<br><small>talk</small></button>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <div class="box" id="saveBox">
+        <h2>Cloud save</h2>
+        <div id="saveBody"><p class="snote">Your game saves on this device automatically.</p></div>
+      </div>
+      <div class="box">
+        <h2>Quests</h2>
+        <ul class="quests" id="quests"></ul>
+      </div>
+      <div class="box">
+        <div class="ability"><span>Glide</span><span class="chip locked" id="glideChip">Locked</span></div>
+        <p id="glideNote" style="margin:4px 0 0;color:var(--muted);font-size:13px;font-weight:600">Finish Mira's three quests to learn it.</p>
+      </div>
+      <div class="box">
+        <h2>Islands</h2>
+        <canvas id="map" width="320" height="220" aria-label="Island map"></canvas>
+        <div class="legend"><span><b style="background:#ff8a5c"></b>You</span><span><b style="background:#ffd45c"></b>Mira</span><span><b style="background:transparent;border:2px solid var(--muted)"></b>Quest spot</span></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+// ================= world =================
+const T=40, VW=16, VH=12, W=64, H=44;
+const WATER=0,SAND=1,GRASS=2,TREE=3,PATH=4,HOUSE=5,LIGHT=6,FLOWER=7,BEACON=8,BELL=9,BIGTREE=10;
+const ISLES=[
+  {name:"Home Isle",cx:16,cy:22,rx:11.5,ry:9.5,grass:"#8fd16a",grass2:"#84c860",tree:"#4f9a46",tree2:"#3f8a3a",dens:.09,fl:.06},
+  {name:"Blossom Isle",cx:45,cy:12,rx:9,ry:7,grass:"#a9dc84",grass2:"#9cd377",tree:"#f4a6c6",tree2:"#e58bb0",dens:.07,fl:.3},
+  {name:"Star Isle",cx:48,cy:33,rx:8,ry:7,grass:"#8d9ae0",grass2:"#808ed8",tree:"#5b5fb8",tree2:"#4b4fa4",dens:.06,fl:.1}
+];
+const tiles=new Uint8Array(W*H), isleOf=new Int8Array(W*H).fill(-1);
+const idx=(x,y)=>y*W+x, inb=(x,y)=>x>=0&&y>=0&&x<W&&y<H;
+const tile=(x,y)=>inb(x,y)?tiles[idx(x,y)]:WATER;
+const hash=(x,y)=>{const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s)};
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  ISLES.forEach((I,i)=>{
+    const n=(Math.sin(x*.9+i*3)+Math.cos(y*1.1-i*2))*.06;
+    const d=((x-I.cx)/I.rx)**2+((y-I.cy)/I.ry)**2+n;
+    if(d<1){tiles[idx(x,y)]=d>.7?SAND:GRASS;isleOf[idx(x,y)]=i}
+  });
+  const i=isleOf[idx(x,y)];
+  if(i>=0&&tiles[idx(x,y)]===GRASS){const h=hash(x,y),I=ISLES[i];if(h<I.dens)tiles[idx(x,y)]=TREE;else if(h<I.dens+I.fl)tiles[idx(x,y)]=FLOWER}
+}
+function setT(x,y,t){if(isleOf[idx(x,y)]<0){isleOf[idx(x,y)]=ISLES.findIndex(I=>((x-I.cx)/I.rx)**2+((y-I.cy)/I.ry)**2<1.6)}tiles[idx(x,y)]=t}
+function clear(x,y,r=1){for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){const t=tile(x+i,y+j);if(t===TREE||t===BIGTREE)tiles[idx(x+i,y+j)]=GRASS}}
+
+// Home Isle forest around the kite
+const KITE=[10,25];
+for(let y=20;y<31;y++)for(let x=5;x<16;x++){
+  const d=Math.hypot(x-KITE[0],y-KITE[1]);
+  if(d>1.2&&d<3.1&&tile(x,y)!==WATER&&!(y===25&&x>KITE[0]))tiles[idx(x,y)]=TREE;
+}
+const START=[14,23], HOUSES=[[9,17],[12,17],[15,17],[18,17]], LIGHTHOUSE=[25,21], MIRA0=[24,22];
+const BEACONS=[[8,21],[20,26],[16,14]], PETALS=[[41,10],[49,9],[44,15],[50,14]], BELLPOS=[48,32];
+const VILLAGERS=[[9,18],[12,18],[15,18],[18,18],[25,22],[46,33],[50,33],[48,35]];
+[START,MIRA0,...BEACONS,...PETALS,...VILLAGERS,[48,33]].forEach(p=>clear(p[0],p[1]));
+HOUSES.forEach(([x,y])=>{clear(x,y);setT(x,y,HOUSE)});
+for(let x=8;x<=23;x++){clear(x,19,0);setT(x,19,PATH)}
+for(let y=19;y<=21;y++){clear(23,y,0);setT(23,y,PATH)}
+setT(24,21,PATH);
+clear(LIGHTHOUSE[0],LIGHTHOUSE[1]);setT(...LIGHTHOUSE,LIGHT);
+BEACONS.forEach(([x,y])=>setT(x,y,BEACON));
+setT(45,12,BIGTREE);
+setT(...BELLPOS,BELL);
+[...VILLAGERS,START,MIRA0,...PETALS,[48,33]].forEach(([x,y])=>{if(tile(x,y)===WATER)setT(x,y,GRASS)});
+setT(...KITE,GRASS);
+
+// items
+const ITEMS={};
+ITEMS[KITE.join()]={type:"kite"};
+PETALS.forEach(p=>ITEMS[p.join()]={type:"petal"});
+[200,245,110,150,300].forEach(a=>{
+  const I=ISLES[0],r=a*Math.PI/180;let last=null;
+  for(let s=0;s<1.3;s+=.02){const x=Math.round(I.cx+Math.cos(r)*I.rx*s),y=Math.round(I.cy+Math.sin(r)*I.ry*s);if(tile(x,y)===SAND)last=[x,y];if(tile(x,y)===WATER&&last)break}
+  if(last)ITEMS[last.join()]={type:"shell"};
+});
+
+// ================= save =================
+const KEY="diddle-island-quest-v1";
+function fresh(){return {stage:0,form:"blob",x:START[0],y:START[1],got:{},lit:{},seen:{},introDone:false}}
+let S;try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}
+function save(){S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const count=type=>Object.keys(S.got).filter(k=>ITEMS[k]&&ITEMS[k].type===type).length;
+const litCount=()=>Object.keys(S.lit).length;
+const glide=()=>S.stage>=2;
+const stage1Done=()=>count("shell")>=5&&count("kite")>=1&&litCount()>=3;
+
+// ================= entities =================
+const P={x:S.x,y:S.y,fx:S.x,fy:S.y,rx:S.x,ry:S.y,t:1,dir:"down",phase:0};
+const MIRA={x:MIRA0[0],y:MIRA0[1],fx:MIRA0[0],fy:MIRA0[1],rx:MIRA0[0],ry:MIRA0[1],t:1,dir:"down",phase:0};
+if(S.stage>=2){MIRA.x=MIRA.fx=MIRA.rx=P.x;MIRA.y=MIRA.fy=MIRA.ry=P.y+1;if(!walkable(MIRA.x,MIRA.y,true)){MIRA.y=MIRA.fy=MIRA.ry=P.y}}
+const following=()=>S.stage>=2;
+
+function walkable(x,y,ignoreMira){
+  const t=tile(x,y);
+  if(t===WATER)return glide();
+  if(t===SAND||t===GRASS||t===PATH||t===FLOWER||t===BEACON)return true;
+  return false;
+}
+function villagerAt(x,y){return S.stage>=4&&VILLAGERS.findIndex(v=>v[0]===x&&v[1]===y)}
+
+// ================= dialog + banner =================
+const dlg=document.getElementById("dlg"),whoEl=document.getElementById("who"),lineEl=document.getElementById("line"),banner=document.getElementById("banner");
+let queue=[],onDone=null;
+function talk(lines,done){queue=lines.slice();onDone=done||null;dlg.hidden=false;advance()}
+function advance(){
+  if(!queue.length){dlg.hidden=true;const f=onDone;onDone=null;if(f)f();renderPanel();return}
+  const l=queue.shift();
+  if(l.fn)l.fn();
+  whoEl.textContent=l.who||"";lineEl.textContent=l.text;
+}
+dlg.addEventListener("click",advance);
+let bannerT,lastBanner=0;
+function showBanner(text,isle){
+  banner.textContent=text;banner.className="banner show"+(isle?" isle":"");
+  clearTimeout(bannerT);bannerT=setTimeout(()=>banner.classList.remove("show"),isle?2200:2600);lastBanner=performance.now();
+}
+
+// ================= story =================
+const N=(text,fn)=>({who:"",text,fn}), M_=(text,fn)=>({who:"Mira",text,fn}), D=(text,fn)=>({who:"Diddle",text,fn});
+function intro(){
+  talk([
+    N("Once upon a time, a tiny squishy Diddle lived in the Glowing Pond."),
+    N("One morning, it woke up on the beach and… POOF!",()=>{S.form="blob";poof=1}),
+    N("The Diddle turned into a person shape. Arms! Legs! Everything!",()=>{S.form="person";poof=1}),
+    D("Hello? Hello-o-o?"),
+    N("The village is completely quiet. All the people have disappeared."),
+    N("Maybe somebody is still around. Go look!")
+  ],()=>{S.introDone=true;save()});
+}
+function miraTalk(){
+  if(S.stage===0){
+    talk([
+      M_("Oh! Who are you? You're a little bit… glowy."),
+      D("I'm a Diddle! I just got this person shape today."),
+      M_("I'm Mira. I woke up and everyone was gone. Even my grandpa, the lighthouse keeper."),
+      M_("Grandpa always said the giant bell on Star Isle can call anybody home."),
+      M_("But Star Isle is way across the sea. We'd have to glide there."),
+      M_("If you help me with three things, I can make you a glider cape!"),
+      M_("Bring me 5 glowshells from the beaches, find my lost kite in the forest, and light the 3 beacon stones.",()=>{S.stage=1;save()})
+    ]);return;
+  }
+  if(S.stage===1){
+    if(stage1Done()){
+      talk([
+        M_("You did all of it! Shells for buttons, my kite for wings, and the beacons to light the way."),
+        M_("Hold still… stitch, stitch, stitch…"),
+        N("Mira ties a bright orange glider cape around the Diddle.",()=>{S.stage=2;save();poof=1}),
+        N("✦ You learned GLIDE! ✦ Now you can float right over the water."),
+        M_("And I'm coming with you! Let's glide to Blossom Isle up north and east."),
+        M_("Grandpa said Moon Petals grow there. We need 4 of them for the bell.")
+      ],()=>{MIRA.follow=true});
+      return;
+    }
+    const need=[];
+    if(count("shell")<5)need.push(`Glowshells: ${count("shell")} of 5. They sparkle on the sandy beaches.`);
+    if(!count("kite"))need.push("My kite got stuck in the little forest to the west.");
+    if(litCount()<3)need.push(`Beacon stones lit: ${litCount()} of 3. Just walk onto them.`);
+    talk([M_("How's it going?"),...need.map(t=>M_(t))]);return;
+  }
+  if(S.stage===2){talk([M_(`Moon Petals: ${count("petal")} of 4. Blossom Isle is the pink one up north east.`)]);return}
+  if(S.stage===3){talk([M_("Star Isle is the purple island south of Blossom Isle. The bell is right in the middle!")]);return}
+  talk([M_("Everyone's home again. Want to keep gliding around? I love it up there!")]);
+}
+function ringBell(){
+  if(S.stage<3){talk([N("A giant golden bell. It won't make a sound… it needs something special.")]);return}
+  if(S.stage===3){
+    talk([
+      N("The Diddle ties the Moon Petals to the rope and pulls with all its might…"),
+      N("DONG…   DONG…   DONG…",()=>{bellShake=1}),
+      N("Sparkles rain down everywhere. Then, one by one, people start to appear!",()=>{S.stage=4;save();sparkle=1}),
+      M_("Grandpa!! Everyone's back!"),
+      {who:"Grandpa",text:"Mira! And who's this little glowing friend?"},
+      M_("This is Diddle. The bravest Diddle in the whole world."),
+      N("★ THE END ★  Keep exploring and say hi to everyone!")
+    ],()=>showBanner("Everyone is home. Thank you, Diddle!"));
+    return;
+  }
+  talk([N("The bell hums softly. Everyone is home.")]);
+}
+const VLINES=["Thank you, Diddle!","It felt like a long nap. Thanks for waking us up!","Is that a glider cape? So cool!","I heard a bell, and then I was home!","You're the glowiest hero ever.","Mira told us all about you!","Welcome to the village, Diddle!","Want a cup of cocoa later?"];
+
+// ================= movement =================
+const held=new Set();let lastDir=null;
+const DIRS={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+function interactAt(x,y){
+  const t=tile(x,y);
+  if(MIRA.x===x&&MIRA.y===y&&!following()){miraTalk();return true}
+  const v=villagerAt(x,y);if(v!==false&&v>=0){talk([{who:v===4?"Grandpa":"Neighbor",text:VLINES[v]}]);return true}
+  if(t===BELL){ringBell();return true}
+  if(t===HOUSE){talk([N(S.stage>=4?"A cosy house. Someone inside is humming a song.":["An empty house. The lights are on, but nobody's home.","The door is open. A bowl of soup is still warm.","Toys on the floor, but no kids anywhere.","A cat flap… but no cat."][HOUSES.findIndex(h=>h[0]===x&&h[1]===y)%4])]);return true}
+  if(t===LIGHT){talk([N(S.stage>=2?"The lighthouse is shining bright again.":"The lighthouse is dark. Nobody is inside.")]);return true}
+  if(t===BIGTREE){talk([N("The Great Blossom Tree. Its petals glow like little moons.")]);return true}
+  return false;
+}
+function tryMove(dir){
+  P.dir=dir;const [dx,dy]=DIRS[dir],nx=P.x+dx,ny=P.y+dy;
+  if(interactAt(nx,ny))return;
+  if(following()&&MIRA.x===nx&&MIRA.y===ny){}else if(!walkable(nx,ny)){
+    if(tile(nx,ny)===WATER&&performance.now()-lastBanner>2800)showBanner(S.stage<2?"The sea is too big to swim. If only you could glide…":"");
+    return;
+  }
+  const ox=P.x,oy=P.y;
+  P.fx=P.x;P.fy=P.y;P.x=nx;P.y=ny;P.t=0;
+  if(following()){MIRA.fx=MIRA.x;MIRA.fy=MIRA.y;MIRA.x=ox;MIRA.y=oy;MIRA.t=0;MIRA.dir=dir}
+}
+function onEnter(){
+  const k=P.x+","+P.y,it=ITEMS[k];
+  if(it&&!S.got[k]){
+    S.got[k]=1;pickup={x:P.x,y:P.y,t:0,type:it.type};
+    if(it.type==="shell")showBanner(`Glowshell! ${count("shell")} of 5`);
+    if(it.type==="kite")showBanner("You found Mira's kite!");
+    if(it.type==="petal")showBanner(`Moon Petal! ${count("petal")} of 4`);
+    save();afterProgress();
+  }
+  if(tile(P.x,P.y)===BEACON&&!S.lit[k]){
+    if(S.stage<1){if(performance.now()-lastBanner>2800)showBanner("A cold stone with a little bowl on top.")}
+    else{S.lit[k]=1;showBanner(`Beacon lit! ${litCount()} of 3`);save();afterProgress()}
+  }
+  const i=isleOf[idx(P.x,P.y)];
+  if(i>=0&&curIsle!==i){curIsle=i;if(S.seen[i]||i!==0){showBanner(ISLES[i].name,true)}S.seen[i]=1}
+  if(tile(P.x,P.y)===WATER)curIsle=-1;
+  S.x=P.x;S.y=P.y;
+}
+let curIsle=isleOf[idx(P.x,P.y)];
+function afterProgress(){
+  if(S.stage===1&&stage1Done())setTimeout(()=>showBanner("All three done! Go back to Mira at the lighthouse."),1400);
+  if(S.stage===2&&count("petal")>=4){
+    setTimeout(()=>talk([M_("That's all 4 Moon Petals! They're humming like a song."),M_("Now let's glide south to Star Isle and ring the giant bell!",()=>{S.stage=3;save()})]),900);
+  }
+  renderPanel();
+}
+function pressA(){
+  if(!dlg.hidden){advance();return}
+  const [dx,dy]=DIRS[P.dir];
+  if(following()&&Math.abs(MIRA.x-P.x)+Math.abs(MIRA.y-P.y)<=1){miraTalk();return}
+  interactAt(P.x+dx,P.y+dy);
+}
+
+// input
+const KEYMAP={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",w:"up",s:"down",a:"left",d:"right",W:"up",S:"down",A:"left",D:"right"};
+addEventListener("keydown",e=>{
+  if(e.target.closest&&e.target.closest("input,textarea"))return;
+  if(KEYMAP[e.key]){e.preventDefault();held.add(KEYMAP[e.key]);lastDir=KEYMAP[e.key]}
+  if(e.key===" "||e.key==="Enter"){if(e.target.tagName==="BUTTON"&&e.target.id!=="abtn")return;e.preventDefault();if(!e.repeat)pressA()}
+});
+addEventListener("keyup",e=>{if(KEYMAP[e.key])held.delete(KEYMAP[e.key])});
+addEventListener("blur",()=>held.clear());
+document.querySelectorAll(".dpad button").forEach(b=>{
+  const d=b.dataset.d;
+  const on=e=>{e.preventDefault();held.add(d);lastDir=d;b.classList.add("on");try{b.setPointerCapture(e.pointerId)}catch(_){}};
+  const off=()=>{held.delete(d);b.classList.remove("on")};
+  b.addEventListener("pointerdown",on);b.addEventListener("pointerup",off);b.addEventListener("pointercancel",off);b.addEventListener("lostpointercapture",off);
+  b.addEventListener("keydown",e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();e.stopPropagation();if(dlg.hidden)tryMove(d)}});
+});
+document.getElementById("abtn").addEventListener("click",pressA);
+
+// ================= drawing =================
+const cv=document.getElementById("view"),ctx=cv.getContext("2d");
+let time=0,poof=0,bellShake=0,sparkle=0,pickup=null;
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
+function grassCol(x,y){const i=isleOf[idx(x,y)];const I=ISLES[i<0?0:i];return (x+y)%2?I.grass:I.grass2}
+function drawGround(x,y,sx,sy){
+  const t=tile(x,y);
+  if(t===WATER){
+    ctx.fillStyle="#4fa8d8";ctx.fillRect(sx,sy,T,T);
+    const near=[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>tile(x+a,y+b)!==WATER);
+    if(near){ctx.fillStyle="rgba(255,255,255,.28)";ctx.fillRect(sx,sy,T,T)}
+    const ph=time*1.6+hash(x,y)*6;
+    ctx.strokeStyle="rgba(255,255,255,.45)";ctx.lineWidth=2;ctx.beginPath();
+    const wy=sy+12+hash(y,x)*16;ctx.moveTo(sx+6+Math.sin(ph)*4,wy);ctx.quadraticCurveTo(sx+14+Math.sin(ph)*4,wy-4,sx+22+Math.sin(ph)*4,wy);ctx.stroke();
+    return;
+  }
+  if(t===SAND){ctx.fillStyle=(x+y)%2?"#f1dfa6":"#ecd898";ctx.fillRect(sx,sy,T,T);return}
+  ctx.fillStyle=grassCol(x,y);ctx.fillRect(sx,sy,T,T);
+  if(t===PATH){ctx.fillStyle="#e3c98f";rr(sx+2,sy+2,T-4,T-4,8);ctx.fill()}
+  if(t===FLOWER){const cols=["#ffffff","#ffb3c7","#ffd96b","#c9b6ff"];for(let k=0;k<3;k++){const fx=sx+6+hash(x+k,y)*28,fy=sy+6+hash(x,y+k)*28;ctx.fillStyle=cols[(x*3+y+k)%4];ctx.beginPath();ctx.arc(fx,fy,3.2,0,7);ctx.fill();ctx.fillStyle="#ffe680";ctx.beginPath();ctx.arc(fx,fy,1.3,0,7);ctx.fill()}}
+  if(t===BEACON){
+    const lit=S.lit[x+","+y];
+    if(lit){const g=ctx.createRadialGradient(sx+20,sy+18,2,sx+20,sy+18,26);g.addColorStop(0,"rgba(255,220,120,.8)");g.addColorStop(1,"rgba(255,220,120,0)");ctx.fillStyle=g;ctx.fillRect(sx-8,sy-10,T+16,T+16)}
+    ctx.fillStyle="#9aa3a8";rr(sx+9,sy+16,22,18,6);ctx.fill();ctx.fillStyle="#7f888d";rr(sx+12,sy+12,16,8,4);ctx.fill();
+    if(lit){const f=Math.sin(time*10)*2;ctx.fillStyle="#ff9a3c";ctx.beginPath();ctx.moveTo(sx+14,sy+13);ctx.quadraticCurveTo(sx+20,sy-2+f,sx+26,sy+13);ctx.fill();ctx.fillStyle="#ffe066";ctx.beginPath();ctx.moveTo(sx+17,sy+13);ctx.quadraticCurveTo(sx+20,sy+4+f,sx+23,sy+13);ctx.fill()}
+  }
+}
+function drawObject(x,y,sx,sy){
+  const t=tile(x,y),i=isleOf[idx(x,y)],I=ISLES[i<0?0:i];
+  if(t===TREE){
+    ctx.fillStyle="rgba(0,0,0,.15)";ctx.beginPath();ctx.ellipse(sx+20,sy+34,14,5,0,0,7);ctx.fill();
+    ctx.fillStyle="#8a5a3c";ctx.fillRect(sx+16,sy+20,8,14);
+    ctx.fillStyle=I.tree2;ctx.beginPath();ctx.arc(sx+20,sy+12,17,0,7);ctx.fill();
+    ctx.fillStyle=I.tree;ctx.beginPath();ctx.arc(sx+17,sy+8,13,0,7);ctx.fill();
+  }
+  if(t===BIGTREE){
+    ctx.fillStyle="#8a5a3c";ctx.fillRect(sx+13,sy+8,14,28);
+    ctx.fillStyle="#e58bb0";ctx.beginPath();ctx.arc(sx+20,sy-6,32,0,7);ctx.fill();
+    ctx.fillStyle="#f4a6c6";ctx.beginPath();ctx.arc(sx+12,sy-12,22,0,7);ctx.fill();
+    for(let k=0;k<6;k++){ctx.fillStyle="rgba(230,245,255,"+(.6+.4*Math.sin(time*2+k))+")";ctx.beginPath();ctx.arc(sx+20+Math.cos(k)*22,sy-8+Math.sin(k*2)*16,3,0,7);ctx.fill()}
+  }
+  if(t===HOUSE){
+    ctx.fillStyle="rgba(0,0,0,.15)";ctx.fillRect(sx+2,sy+34,36,5);
+    const wall=["#fff3dc","#e8f4ff","#ffe6ee","#eef7e2"][(x/3|0)%4],roof=["#e2725b","#5b8fd6","#d96aa0","#6aa84f"][(x/3|0)%4];
+    ctx.fillStyle=wall;ctx.fillRect(sx+3,sy+10,34,26);
+    ctx.fillStyle=roof;ctx.beginPath();ctx.moveTo(sx-2,sy+12);ctx.lineTo(sx+20,sy-8);ctx.lineTo(sx+42,sy+12);ctx.fill();
+    ctx.fillStyle="#8a5a3c";rr(sx+16,sy+22,9,14,3);ctx.fill();
+    ctx.fillStyle="#ffe38a";ctx.fillRect(sx+6,sy+16,8,7);ctx.fillRect(sx+27,sy+16,8,7);
+  }
+  if(t===LIGHT){
+    if(S.stage>=2){const a=time*.9;ctx.save();ctx.globalAlpha=.25;ctx.fillStyle="#fff6b0";ctx.beginPath();ctx.moveTo(sx+20,sy-48);ctx.lineTo(sx+20+Math.cos(a)*160-30,sy-48+Math.sin(a)*60);ctx.lineTo(sx+20+Math.cos(a)*160+30,sy-48+Math.sin(a)*60+30);ctx.fill();ctx.restore()}
+    ctx.fillStyle="rgba(0,0,0,.15)";ctx.beginPath();ctx.ellipse(sx+20,sy+35,16,5,0,0,7);ctx.fill();
+    for(let k=0;k<4;k++){ctx.fillStyle=k%2?"#ffffff":"#e2584a";ctx.beginPath();const y0=sy+36-k*16,y1=y0-16,w0=15-k*1.5,w1=15-(k+1)*1.5;ctx.moveTo(sx+20-w0,y0);ctx.lineTo(sx+20+w0,y0);ctx.lineTo(sx+20+w1,y1);ctx.lineTo(sx+20-w1,y1);ctx.fill()}
+    ctx.fillStyle=S.stage>=2?"#fff07a":"#6c7a80";ctx.fillRect(sx+12,sy-42,16,14);
+    ctx.fillStyle="#3e4a50";ctx.beginPath();ctx.moveTo(sx+8,sy-42);ctx.lineTo(sx+20,sy-54);ctx.lineTo(sx+32,sy-42);ctx.fill();
+  }
+  if(t===BELL){
+    const sw=bellShake>0?Math.sin(time*18)*.25*bellShake:0;
+    ctx.fillStyle="#6b4a35";ctx.fillRect(sx-2,sy-22,5,58);ctx.fillRect(sx+37,sy-22,5,58);ctx.fillRect(sx-4,sy-26,48,7);
+    ctx.save();ctx.translate(sx+20,sy-19);ctx.rotate(sw);
+    ctx.fillStyle="#e9b93a";ctx.beginPath();ctx.moveTo(-6,0);ctx.quadraticCurveTo(-8,18,-16,28);ctx.lineTo(16,28);ctx.quadraticCurveTo(8,18,6,0);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#f7d96a";ctx.fillRect(-12,22,8,4);ctx.fillStyle="#b9881e";ctx.beginPath();ctx.arc(0,30,4,0,7);ctx.fill();
+    ctx.restore();
+    if(S.stage>=3&&S.stage<4){ctx.fillStyle="rgba(255,255,255,"+(.5+.5*Math.sin(time*4))+")";ctx.beginPath();ctx.arc(sx+20,sy-34,4,0,7);ctx.fill()}
+  }
+  const it=ITEMS[x+","+y];
+  if(it&&!S.got[x+","+y]){
+    const b=Math.sin(time*3+x)*2;
+    ctx.save();ctx.translate(sx+20,sy+22+b);
+    const g=ctx.createRadialGradient(0,0,1,0,0,16);g.addColorStop(0,"rgba(255,255,255,.7)");g.addColorStop(1,"rgba(255,255,255,0)");ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,16,0,7);ctx.fill();
+    if(it.type==="shell"){ctx.fillStyle="#ffb3c7";ctx.beginPath();ctx.moveTo(-9,6);ctx.quadraticCurveTo(0,-14,9,6);ctx.closePath();ctx.fill();ctx.strokeStyle="#e27f9e";ctx.lineWidth=1.5;for(let k=-1;k<=1;k++){ctx.beginPath();ctx.moveTo(0,5);ctx.lineTo(k*6,-4);ctx.stroke()}}
+    if(it.type==="kite"){ctx.fillStyle="#ff6b5c";ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(9,0);ctx.lineTo(0,12);ctx.lineTo(-9,0);ctx.fill();ctx.fillStyle="#ffd45c";ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(9,0);ctx.lineTo(0,0);ctx.fill();ctx.strokeStyle="#ff6b5c";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,12);ctx.quadraticCurveTo(6,16,2,20);ctx.stroke()}
+    if(it.type==="petal"){ctx.fillStyle="#e8f4ff";ctx.beginPath();ctx.ellipse(0,0,6,11,.5,0,7);ctx.fill();ctx.fillStyle="#bfe0ff";ctx.beginPath();ctx.ellipse(1,1,2.5,6,.5,0,7);ctx.fill()}
+    ctx.restore();
+  }
+}
+function drawPerson(sx,sy,o){
+  const cx=sx+20,lift=o.lift||0,base=sy+36-lift,ph=o.phase;
+  if(lift){ctx.fillStyle="rgba(0,40,70,.25)";ctx.beginPath();ctx.ellipse(cx,sy+36,12,4,0,0,7);ctx.fill()}
+  else{ctx.fillStyle="rgba(0,0,0,.15)";ctx.beginPath();ctx.ellipse(cx,sy+36,11,4,0,0,7);ctx.fill()}
+  if(o.cape&&lift){ctx.fillStyle="#ff8a5c";ctx.beginPath();ctx.moveTo(cx-6,base-24);ctx.lineTo(cx-24,base-12+Math.sin(time*8)*3);ctx.lineTo(cx-4,base-14);ctx.fill();ctx.beginPath();ctx.moveTo(cx+6,base-24);ctx.lineTo(cx+24,base-12+Math.sin(time*8)*3);ctx.lineTo(cx+4,base-14);ctx.fill()}
+  else if(o.cape){ctx.fillStyle="#ff8a5c";rr(cx-10,base-25,20,18,4);ctx.fill()}
+  ctx.fillStyle=o.legs;const lw=lift?0:ph*3;ctx.fillRect(cx-6,base-10+Math.max(0,lw),4,10-Math.max(0,lw));ctx.fillRect(cx+2,base-10+Math.max(0,-lw),4,10-Math.max(0,-lw));
+  ctx.fillStyle=o.body;if(o.dress){ctx.beginPath();ctx.moveTo(cx-6,base-24);ctx.lineTo(cx+6,base-24);ctx.lineTo(cx+11,base-8);ctx.lineTo(cx-11,base-8);ctx.fill()}else{rr(cx-8,base-24,16,15,5);ctx.fill()}
+  ctx.fillStyle=o.skin;ctx.fillRect(cx-11,base-22+ph,4,9);ctx.fillRect(cx+7,base-22-ph,4,9);
+  if(o.hairBack){ctx.fillStyle=o.hair;ctx.beginPath();ctx.arc(cx,base-31,11,0,7);ctx.fill()}
+  ctx.fillStyle=o.skin;ctx.beginPath();ctx.arc(cx,base-31,10,0,7);ctx.fill();
+  if(o.hair){ctx.fillStyle=o.hair;ctx.beginPath();ctx.arc(cx,base-33,10,Math.PI,0);ctx.fill();
+    if(o.pigtails){ctx.beginPath();ctx.arc(cx-12,base-30,4.5,0,7);ctx.arc(cx+12,base-30,4.5,0,7);ctx.fill()}}
+  if(o.sprout){ctx.strokeStyle="#43b8a0";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx,base-41);ctx.quadraticCurveTo(cx+4,base-47,cx+2,base-51);ctx.stroke();
+    const g=ctx.createRadialGradient(cx+2,base-52,1,cx+2,base-52,9);g.addColorStop(0,"rgba(232,255,154,1)");g.addColorStop(1,"rgba(232,255,154,0)");ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx+2,base-52,9,0,7);ctx.fill()}
+  if(o.dir!=="up"){
+    const ox=o.dir==="left"?-3:o.dir==="right"?3:0;
+    ctx.fillStyle="#2c2a33";ctx.beginPath();ctx.arc(cx-3.5+ox,base-31,1.9,0,7);ctx.arc(cx+3.5+ox,base-31,1.9,0,7);ctx.fill();
+    ctx.fillStyle="rgba(255,120,150,.5)";ctx.beginPath();ctx.ellipse(cx-6+ox,base-27,2.5,1.5,0,0,7);ctx.ellipse(cx+6+ox,base-27,2.5,1.5,0,0,7);ctx.fill();
+  }
+}
+function drawBlob(sx,sy){
+  const cx=sx+20,base=sy+34,sq=Math.sin(time*4)*1.5;
+  const g=ctx.createRadialGradient(cx,base-10,2,cx,base-10,26);g.addColorStop(0,"rgba(160,255,225,.5)");g.addColorStop(1,"rgba(160,255,225,0)");ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,base-10,26,0,7);ctx.fill();
+  ctx.fillStyle="#7fe0c9";ctx.beginPath();ctx.ellipse(cx,base-10,15+sq,12-sq,0,0,7);ctx.fill();
+  ctx.fillStyle="#2c2a33";ctx.beginPath();ctx.arc(cx-5,base-12,2.2,0,7);ctx.arc(cx+5,base-12,2.2,0,7);ctx.fill();
+  ctx.strokeStyle="#43b8a0";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx,base-21);ctx.quadraticCurveTo(cx+4,base-27,cx+2,base-30);ctx.stroke();
+  ctx.fillStyle="#e8ff9a";ctx.beginPath();ctx.arc(cx+2,base-31,3,0,7);ctx.fill();
+}
+const VSTYLE=[["#e27f9e","#5a3b2c","#f3c9a8"],["#6aa84f","#2b2b2b","#c98e68"],["#5b8fd6","#c9a04a","#f6d4bd"],["#d9a03c","#7a4a2a","#8d5a3b"],["#7e8aa0","#e8e8e8","#f0c8a8"],["#b276d6","#2b2b2b","#e0b090"],["#e2725b","#a35a2a","#f6d4bd"],["#43a3a0","#3b2b22","#a8724f"]];
+function lerp(a,b,t){return a+(b-a)*t}
+
+function frame(now){
+  const dt=Math.min(.05,(now-(frame.last||now))/1000);frame.last=now;time+=dt;
+  // movement
+  const busy=!dlg.hidden;
+  if(P.t<1){P.t=Math.min(1,P.t+dt/(tile(P.x,P.y)===WATER?.13:.16));if(P.t>=1)onEnter()}
+  if(MIRA.t<1)MIRA.t=Math.min(1,MIRA.t+dt/.16);
+  if(!busy&&P.t>=1&&S.introDone){const d=held.has(lastDir)?lastDir:[...held][0];if(d)tryMove(d)}
+  P.rx=lerp(P.fx,P.x,P.t);P.ry=lerp(P.fy,P.y,P.t);
+  MIRA.rx=lerp(MIRA.fx,MIRA.x,MIRA.t);MIRA.ry=lerp(MIRA.fy,MIRA.y,MIRA.t);
+  P.phase=P.t<1?Math.sin(P.t*Math.PI*2):0;MIRA.phase=MIRA.t<1?Math.sin(MIRA.t*Math.PI*2):0;
+  if(bellShake>0)bellShake=Math.max(0,bellShake-dt*.5);
+
+  const camX=Math.max(0,Math.min(W*T-VW*T,P.rx*T+T/2-VW*T/2)),camY=Math.max(0,Math.min(H*T-VH*T,P.ry*T+T/2-VH*T/2));
+  ctx.fillStyle="#4fa8d8";ctx.fillRect(0,0,cv.width,cv.height);
+  const x0=Math.floor(camX/T),y0=Math.floor(camY/T);
+  for(let y=y0;y<=y0+VH;y++)for(let x=x0;x<=x0+VW;x++)drawGround(x,y,x*T-camX,y*T-camY);
+  // entities by row
+  const ents=[];
+  ents.push({row:Math.round(P.ry),draw:()=>{
+    const sx=P.rx*T-camX,sy=P.ry*T-camY,over=tile(Math.round(P.rx),Math.round(P.ry))===WATER;
+    if(S.form==="blob")drawBlob(sx,sy);
+    else drawPerson(sx,sy,{body:"#5cc7b0",legs:"#3f9c88",skin:"#9fecd8",hair:null,sprout:true,cape:S.stage>=2,dir:P.dir,phase:P.phase,lift:over&&glide()?12+Math.sin(time*4)*2:0});
+  }});
+  ents.push({row:Math.round(MIRA.ry),draw:()=>{
+    const sx=MIRA.rx*T-camX,sy=MIRA.ry*T-camY,over=tile(Math.round(MIRA.rx),Math.round(MIRA.ry))===WATER;
+    drawPerson(sx,sy,{body:"#ffd45c",legs:"#f3c9a8",skin:"#f3c9a8",hair:"#6b4430",pigtails:true,dress:true,cape:S.stage>=2,dir:following()?MIRA.dir:(Math.abs(P.x-MIRA.x)>Math.abs(P.y-MIRA.y)?(P.x<MIRA.x?"left":"right"):(P.y<MIRA.y?"up":"down")),phase:MIRA.phase,lift:over?12+Math.sin(time*4+1)*2:0});
+    if(S.stage===0&&S.introDone||(S.stage===1&&stage1Done())){ctx.fillStyle="#fff";ctx.font="800 20px Fredoka, sans-serif";ctx.textAlign="center";ctx.fillText("!",sx+20,sy-26+Math.sin(time*5)*2)}
+  }});
+  if(S.stage>=4)VILLAGERS.forEach((v,i)=>{const st=VSTYLE[i];ents.push({row:v[1],draw:()=>drawPerson(v[0]*T-camX,v[1]*T-camY-Math.abs(Math.sin(time*2+i))*2,{body:st[0],legs:"#4a4a5a",skin:st[2],hair:i===4?"#e8e8e8":st[1],dress:i%3===0,dir:"down",phase:0})})});
+  for(let y=y0-1;y<=y0+VH+2;y++){
+    for(let x=x0-1;x<=x0+VW+1;x++)drawObject(x,y,x*T-camX,y*T-camY);
+    ents.filter(e=>e.row===y).forEach(e=>e.draw());
+  }
+  // effects
+  if(poof>0){const sx=P.rx*T-camX+20,sy=P.ry*T-camY+20;for(let k=0;k<10;k++){const a=k/10*6.28,r=(1-poof)*40+6;ctx.fillStyle="rgba(255,255,255,"+poof+")";ctx.beginPath();ctx.arc(sx+Math.cos(a)*r,sy+Math.sin(a)*r,6*poof+2,0,7);ctx.fill()}poof=Math.max(0,poof-dt*1.4)}
+  if(pickup){pickup.t+=dt;const sx=pickup.x*T-camX+20,sy=pickup.y*T-camY-pickup.t*40;ctx.fillStyle="rgba(255,240,160,"+(1-pickup.t)+")";ctx.font="800 22px Fredoka, sans-serif";ctx.textAlign="center";ctx.fillText("✦",sx,sy);if(pickup.t>1)pickup=null}
+  if(sparkle>0){for(let k=0;k<40;k++){const px=(hash(k,3)*cv.width+time*20*(k%3))%cv.width,py=(hash(3,k)*cv.height+time*60)%cv.height;ctx.fillStyle="rgba(255,236,150,"+Math.min(1,sparkle)+")";ctx.fillText?(ctx.font="16px sans-serif",ctx.fillText("✦",px,py)):0}sparkle=Math.max(0,sparkle-dt*.15)}
+  if(Math.floor(time*5)!==frame.mapTick){frame.mapTick=Math.floor(time*5);drawMap()}
+  if(Math.floor(time)%3===0&&Math.floor(time)!==frame.saveTick){frame.saveTick=Math.floor(time);save()}
+  requestAnimationFrame(frame);
+}
+
+// ================= minimap + panel =================
+const mc=document.getElementById("map"),mx=mc.getContext("2d");
+const mapBase=document.createElement("canvas");mapBase.width=W*5;mapBase.height=H*5;
+(function(){const m=mapBase.getContext("2d");for(let y=0;y<H;y++)for(let x=0;x<W;x++){const t=tile(x,y);m.fillStyle=t===WATER?"#4fa8d8":t===SAND?"#f1dfa6":t===TREE||t===BIGTREE?ISLES[Math.max(0,isleOf[idx(x,y)])].tree2:t===HOUSE?"#e2725b":t===LIGHT?"#ffffff":grassCol(x,y);m.fillRect(x*5,y*5,5,5)}})();
+function drawMap(){
+  const sx=mc.width/W,sy=mc.height/H;
+  mx.drawImage(mapBase,0,0,mc.width,mc.height);
+  mx.font="700 11px Nunito, sans-serif";mx.textAlign="center";mx.fillStyle="#22343a";
+  ISLES.forEach((I,i)=>{if(S.seen[i]||i===0){mx.fillStyle="rgba(255,255,255,.85)";const w=mx.measureText(I.name).width+8;mx.fillRect(I.cx*sx-w/2,(I.cy-I.ry-1.2)*sy-9,w,13);mx.fillStyle="#22343a";mx.fillText(I.name,I.cx*sx,(I.cy-I.ry-1.2)*sy)}});
+  const targets=[];
+  if(S.stage===0)targets.push(MIRA0);
+  if(S.stage===1){if(stage1Done())targets.push([MIRA.x,MIRA.y]);else{if(!count("kite"))targets.push(KITE);BEACONS.forEach(b=>{if(!S.lit[b.join()])targets.push(b)})}}
+  if(S.stage===2)PETALS.forEach(p=>{if(!S.got[p.join()])targets.push(p)});
+  if(S.stage===3)targets.push(BELLPOS);
+  const pulse=2.5+Math.sin(time*5)*1;
+  targets.forEach(([x,y])=>{mx.strokeStyle="#ffffff";mx.lineWidth=2;mx.beginPath();mx.arc((x+.5)*sx,(y+.5)*sy,pulse+1.5,0,7);mx.stroke()});
+  mx.fillStyle="#ffd45c";mx.beginPath();mx.arc((MIRA.rx+.5)*sx,(MIRA.ry+.5)*sy,3.2,0,7);mx.fill();
+  mx.fillStyle="#ff8a5c";mx.strokeStyle="#fff";mx.lineWidth=1.5;mx.beginPath();mx.arc((P.rx+.5)*sx,(P.ry+.5)*sy,4,0,7);mx.fill();mx.stroke();
+}
+function renderPanel(){
+  const q=[];
+  if(S.stage===0)q.push(["Look for anyone on Home Isle",false]);
+  if(S.stage>=1){
+    q.push([`Collect glowshells (${count("shell")} of 5)`,count("shell")>=5]);
+    q.push(["Find Mira's lost kite",count("kite")>=1]);
+    q.push([`Light the beacon stones (${litCount()} of 3)`,litCount()>=3]);
+    q.push(["Bring it all back to Mira",S.stage>=2]);
+  }
+  if(S.stage>=2)q.push([`Glide to Blossom Isle for Moon Petals (${count("petal")} of 4)`,count("petal")>=4]);
+  if(S.stage>=3)q.push(["Ring the giant bell on Star Isle",S.stage>=4]);
+  if(S.stage>=4)q.push(["Bring everyone home",true]);
+  document.getElementById("quests").innerHTML=q.map(([t,d])=>`<li class="${d?"done":""}"><i>${d?"✓":""}</i><span>${t}</span></li>`).join("");
+  const chip=document.getElementById("glideChip"),note=document.getElementById("glideNote");
+  chip.className="chip "+(glide()?"on":"locked");chip.textContent=glide()?"Unlocked":"Locked";
+  note.textContent=glide()?"Walk onto the water and you float right over it with your cape.":"Finish Mira's three quests to learn it.";
+}
+
+// ================= new game =================
+const ng=document.getElementById("newgame");let ngT;
+ng.onclick=()=>{
+  if(ng.classList.contains("armed")){ng.classList.remove("armed");ng.textContent="New game";applyState(fresh());save();pushCloud(true);intro();return}
+  ng.classList.add("armed");ng.textContent="Tap again to restart";clearTimeout(ngT);ngT=setTimeout(()=>{ng.classList.remove("armed");ng.textContent="New game"},3000);
+};
+
+// ================= cloud save (Firebase, no sign in) =================
+const CODEKEY="diddle-cloud-code", SYNCKEY="diddle-cloud-synced";
+let fb=null,cloudCode=null,lastCloud="",cloudBusy=false,syncedT=0,cloudState="off";
+try{cloudCode=localStorage.getItem(CODEKEY);syncedT=+localStorage.getItem(SYNCKEY)||0}catch(e){}
+const WORDS=["MOSS","GLIDE","SHELL","KITE","PETAL","STAR","BELL","TIDE","CLOUD","FERN","PUFF","DEW","SUN","MOON","WAVE","LEAF","BLOOM","SPARK","PEBBLE","BREEZE"];
+const CH="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+function newCode(){const a=new Uint32Array(6);crypto.getRandomValues(a);return WORDS[a[0]%WORDS.length]+"-"+[a[1],a[2],a[3],a[4]].map(v=>CH[v%CH.length]).join("")+"-"+WORDS[a[5]%WORDS.length]}
+const cleanCode=c=>String(c||"").toUpperCase().replace(/[^A-Z0-9-]/g,"").slice(0,24);
+const docId=c=>cleanCode(c).replace(/-/g,"");
+function snap(){const c=Object.assign({},S);delete c.t;return JSON.stringify(c)}
+function setSynced(t){syncedT=t;try{localStorage.setItem(SYNCKEY,String(t))}catch(e){}}
+function setCode(c){cloudCode=c;try{c?localStorage.setItem(CODEKEY,c):localStorage.removeItem(CODEKEY)}catch(e){}}
+function applyState(n){
+  S=Object.assign(fresh(),n);
+  P.x=P.fx=P.rx=S.x;P.y=P.fy=P.ry=S.y;P.t=1;
+  if(S.stage>=2){MIRA.x=MIRA.fx=MIRA.rx=P.x;MIRA.y=MIRA.fy=MIRA.ry=walkable(P.x,P.y+1)?P.y+1:P.y}
+  else{MIRA.x=MIRA.fx=MIRA.rx=MIRA0[0];MIRA.y=MIRA.fy=MIRA.ry=MIRA0[1]}
+  MIRA.t=1;curIsle=isleOf[idx(P.x,P.y)];
+  if(S.introDone&&!dlg.hidden){queue=[];onDone=null;dlg.hidden=true}
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  renderPanel();
+}
+async function getFb(){
+  if(fb)return fb;
+  let cfg=null;try{cfg=(await import("./firebase-config.js")).firebaseConfig}catch(e){}
+  if(!cfg||!cfg.projectId)return null;
+  const V="10.12.2";
+  const [A,F]=await Promise.all([import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`)]);
+  const db=F.getFirestore(A.initializeApp(cfg));
+  fb={ref:c=>F.doc(db,"saves",docId(c)),get:r=>F.getDoc(r),set:(r,d)=>F.setDoc(r,d)};
+  return fb;
+}
+function status(st){cloudState=st;const el=document.getElementById("cloud");
+  el.textContent=st==="saved"?"✓ Cloud saved":st==="error"?"Cloud save offline, saving on this device":cloudCode?"Cloud save on":"Saved on this device";
+  const n=document.getElementById("saveStatus");if(n){n.textContent=st==="error"?"Can't reach the cloud right now. Your game is still saved on this device and will sync when you're back online.":st==="saved"?"Saved to the cloud "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})+".":"";n.className="snote"+(st==="error"?" err":"")}}
+async function pushCloud(force){
+  if(!fb||!cloudCode||cloudBusy)return;const s=snap();if(!force&&s===lastCloud)return;
+  cloudBusy=true;const t=Date.now();
+  try{await fb.set(fb.ref(cloudCode),{json:s,t});lastCloud=s;setSynced(t);status("saved")}catch(e){status("error")}
+  cloudBusy=false;
+}
+async function pullCloud(){
+  if(!fb||!cloudCode)return;
+  try{
+    const d=await fb.get(fb.ref(cloudCode));
+    if(!d.exists()){await pushCloud(true);return}
+    const v=d.data();
+    if((v.t||0)>syncedT&&typeof v.json==="string"){
+      const n=JSON.parse(v.json);applyState(n);lastCloud=snap();setSynced(v.t);status("saved");showBanner("Loaded your latest save");
+    }else await pushCloud();
+  }catch(e){status("error")}
+}
+function renderSave(){
+  const box=document.getElementById("saveBody");
+  if(!fb){box.innerHTML='<p class="snote">Your game saves on this device automatically.</p>';return}
+  const load=`<div class="row2"><input id="codeIn" type="text" placeholder="Enter a save code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Save code"><button class="sbtn" id="codeLoad" type="button">Load</button></div><p class="snote" id="loadNote"></p>`;
+  if(!cloudCode){
+    box.innerHTML=`<button class="sbtn main" id="cloudOn" type="button">Turn on cloud save</button>
+      <p class="snote">You'll get a save code. Type it on any phone, tablet or computer to keep playing there.</p>
+      <p class="snote" style="margin-top:10px;font-weight:800;color:var(--ink)">Already have a code?</p>${load}`;
+    document.getElementById("cloudOn").onclick=async()=>{setCode(newCode());setSynced(0);renderSave();await pushCloud(true)};
+  }else{
+    box.innerHTML=`<p class="snote" style="margin:0 0 6px">Your save code</p><div class="save-code" id="codeShow"></div>
+      <div class="row2"><button class="sbtn" id="codeCopy" type="button" style="flex:1">Copy code</button></div>
+      <p class="snote" id="saveStatus"></p>
+      <p class="snote">Write it down. Anyone with this code can keep playing your game.</p>
+      <p class="snote" style="margin-top:10px;font-weight:800;color:var(--ink)">Switch to a different code</p>${load}`;
+    document.getElementById("codeShow").textContent=cloudCode;
+    document.getElementById("codeCopy").onclick=async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(cloudCode);b.textContent="Copied!"}catch(_){const r=document.createRange();r.selectNodeContents(document.getElementById("codeShow"));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);b.textContent="Selected, now copy it"}setTimeout(()=>b.textContent="Copy code",1800)};
+    status(cloudState==="error"?"error":lastCloud?"saved":"on");
+  }
+  const go=async()=>{
+    const inp=document.getElementById("codeIn"),note=document.getElementById("loadNote"),c=cleanCode(inp.value);
+    if(docId(c).length<8){note.textContent="That code looks too short. It looks like MOSS-7KQ4-GLIDE.";note.className="snote err";return}
+    note.textContent="Looking for your save…";note.className="snote";
+    try{
+      const d=await fb.get(fb.ref(c));
+      if(!d.exists()){note.textContent="We couldn't find that code. Check the letters and try again.";note.className="snote err";return}
+      const v=d.data();applyState(JSON.parse(v.json));setCode(c);lastCloud=snap();setSynced(v.t||Date.now());
+      renderSave();status("saved");showBanner("Save loaded. Welcome back!");
+    }catch(e){note.textContent="Couldn't reach the cloud. Check your internet and try again.";note.className="snote err"}
+  };
+  document.getElementById("codeLoad").onclick=go;
+  document.getElementById("codeIn").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();e.stopPropagation();go()}});
+}
+(async()=>{
+  try{await getFb()}catch(e){fb=null}
+  renderSave();
+  if(fb&&cloudCode)await pullCloud();
+})();
+setInterval(()=>pushCloud(),5000);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)pushCloud();else pullCloud()});
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+renderPanel();
+if(!S.introDone){intro()}else{showBanner(ISLES[Math.max(0,curIsle)].name,true)}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

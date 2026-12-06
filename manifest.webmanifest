@@ -1,0 +1,15 @@
+{
+  "name": "Diddle's Island Quest",
+  "short_name": "Diddle Quest",
+  "description": "Help Mira, learn to Glide, and bring everyone home.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e8f3f4",
+  "theme_color": "#43b8a0",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

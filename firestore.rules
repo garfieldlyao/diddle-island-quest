@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // One document per save code. Codes can be read or written only by
+    // someone who already knows them; nobody can list or delete saves.
+    match /saves/{code} {
+      allow get: if code.size() >= 8 && code.size() <= 24;
+      allow list, delete: if false;
+      allow create, update: if code.size() >= 8 && code.size() <= 24
+        && request.resource.data.keys().hasOnly(['json', 't'])
+        && request.resource.data.json is string
+        && request.resource.data.json.size() < 4000
+        && request.resource.data.t is int;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
