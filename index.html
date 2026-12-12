@@ -33,6 +33,7 @@
   --accent:#ff9a70; --accent-ink:#2a140b; --glow:#6fd8c0; --done:#6cc98d; color-scheme:dark;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 body{margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5;
@@ -93,6 +94,24 @@ canvas#view{display:block;width:100%;height:100%;touch-action:none}
 .sbtn.main{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);width:100%;font-size:14px;padding:9px}
 .snote{margin:6px 0 0;font-size:12.5px;font-weight:600;color:var(--muted)}
 .snote.err{color:var(--accent)}
+.abil-note{margin:2px 0 0;color:var(--muted);font-size:12.5px;font-weight:600}
+.bag{position:absolute;inset:3%;background:var(--card);color:var(--ink);border:3px solid var(--ink);border-radius:18px;padding:12px 14px;overflow:auto;z-index:6;display:flex;flex-direction:column;gap:6px}
+.bag-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bag-head h2{font-family:var(--display);font-weight:600;font-size:22px;margin:0}
+.bag-sec{font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px}
+.slot{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--well);border:2px solid var(--line);border-radius:12px;padding:6px 4px;cursor:pointer;font:700 11px var(--body);color:var(--ink);text-align:center;min-width:0}
+.slot:hover,.slot:focus-visible{border-color:var(--accent);outline:none}
+.slot .ico{font-size:26px;line-height:1.15}
+.slot .nm{line-height:1.15;overflow-wrap:anywhere}
+.slot .cnt{position:absolute;top:3px;right:6px;font-size:11.5px;font-weight:800;color:var(--accent)}
+.bag-desc{margin:4px 0 0;font-weight:700;font-size:14px;min-height:1.4em}
+.btns{display:flex;align-items:center;gap:10px}
+.bbtn{width:64px;height:64px;border-radius:50%;font:800 22px var(--display);background:var(--card);border:2px solid var(--line);color:var(--ink);cursor:pointer;position:relative;line-height:1.05}
+.bbtn small{font-size:11px;font-weight:800}
+.bbtn:hover,.bbtn:focus-visible{border-color:var(--accent);outline:none}
+.bbtn.new::after{content:"";position:absolute;top:3px;right:3px;width:13px;height:13px;border-radius:50%;background:var(--accent);border:2px solid var(--card)}
+@media (max-width:480px){.keys{display:none}}
 canvas#map{display:block;width:100%;max-width:100%;aspect-ratio:96/64;border-radius:12px;background:#4fa8d8}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;font-weight:700;color:var(--muted);margin-top:6px}
 .legend b{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:0}
@@ -102,7 +121,7 @@ canvas#map{display:block;width:100%;max-width:100%;aspect-ratio:96/64;border-rad
   <header>
     <div>
       <h1>Diddle's <span>Island Quest</span></h1>
-      <p class="sub">Everyone has vanished. Help Mira, learn to Glide, and fly across eight islands to bring them home.</p>
+      <p class="sub">Everyone has vanished. Help Mira, earn new abilities, fill your backpack and cross eight islands to bring everyone home.</p>
     </div>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span id="cloud" style="font-size:12.5px;font-weight:700;color:var(--muted)">Saved on this device</span><button class="newgame" id="newgame" type="button">New game</button></div>
   </header>
@@ -112,6 +131,13 @@ canvas#map{display:block;width:100%;max-width:100%;aspect-ratio:96/64;border-rad
       <div class="screen">
         <canvas id="view" width="640" height="480" aria-label="Game world"></canvas>
         <div class="banner" id="banner" role="status" aria-live="polite"></div>
+        <div class="bag" id="bag" hidden role="dialog" aria-label="Backpack">
+          <div class="bag-head"><h2>🎒 Backpack</h2><button class="sbtn" id="bagClose" type="button">Close</button></div>
+          <div class="bag-sec">Gear</div><div class="slots" id="gear"></div>
+          <div class="bag-sec">Stuff</div><div class="slots" id="stuff"></div>
+          <p class="bag-desc" id="bagDesc">Tap something to look at it.</p>
+          <p class="snote" id="bagCount" style="margin:0"></p>
+        </div>
         <div class="dialog" id="dlg" hidden>
           <div class="who" id="who"></div>
           <p id="line"></p>
@@ -125,8 +151,9 @@ canvas#map{display:block;width:100%;max-width:100%;aspect-ratio:96/64;border-rad
           <button class="r" type="button" data-d="right" aria-label="Right">▶</button>
           <button class="d" type="button" data-d="down" aria-label="Down">▼</button>
         </div>
-        <div class="keys">Move with <kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or <kbd>WASD</kbd>.<br>Talk and continue with <kbd>Space</kbd>.</div>
-        <button class="abtn" id="abtn" type="button">A<br><small>talk</small></button>
+        <div class="keys">Move with <kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or <kbd>WASD</kbd>.<br>Talk with <kbd>Space</kbd>. Backpack <kbd>B</kbd>.</div>
+        <div class="btns"><button class="bbtn" id="bbtn" type="button" aria-label="Open backpack">🎒<br><small>bag</small></button>
+        <button class="abtn" id="abtn" type="button">A<br><small>talk</small></button></div>
       </div>
     </div>
 
@@ -141,11 +168,8 @@ canvas#map{display:block;width:100%;max-width:100%;aspect-ratio:96/64;border-rad
       </div>
       <div class="box">
         <h2>Abilities</h2>
-        <div class="ability"><span>Glide</span><span class="chip locked" id="glideChip">Locked</span></div>
-        <p id="glideNote" style="margin:4px 0 0;color:var(--muted);font-size:13px;font-weight:600">Finish Mira's three quests to learn it.</p>
-        <div class="ability" style="margin-top:12px"><span>Super Glide</span><span class="chip locked" id="superChip">Locked</span></div>
-        <p id="superNote" style="margin:4px 0 0;color:var(--muted);font-size:13px;font-weight:600">Bring Mira 4 Friendship Stars.</p>
-        <div class="ability" style="margin-top:12px"><span>Friendship Stars</span><span id="stars" style="color:var(--accent);letter-spacing:2px;font-size:17px">☆☆☆☆</span></div>
+        <div id="abil"></div>
+        <div class="ability" style="margin-top:12px"><span>⭐ Friendship Stars</span><span id="stars" style="color:var(--accent);letter-spacing:2px;font-size:17px">☆☆☆☆</span></div>
       </div>
       <div class="box">
         <h2>Islands</h2>
@@ -159,8 +183,8 @@ canvas#map{display:block;width:100%;max-width:100%;aspect-ratio:96/64;border-rad
 <script>
 // ================= world =================
 const T=40, VW=16, VH=12, W=96, H=64;
-const WATER=0,SAND=1,GRASS=2,TREE=3,PATH=4,HOUSE=5,LIGHT=6,FLOWER=7,BEACON=8,BELL=9,BIGTREE=10,WIND=11,SHROOM=12,XSPOT=13,RBELL=14;
-const isSea=t=>t===WATER||t===WIND;
+const WATER=0,SAND=1,GRASS=2,TREE=3,PATH=4,HOUSE=5,LIGHT=6,FLOWER=7,BEACON=8,BELL=9,BIGTREE=10,WIND=11,SHROOM=12,XSPOT=13,RBELL=14,ICE=15,WAVES=16,FOG=17,STEAM=18;
+const isSea=t=>t===WATER||t===WIND||t===ICE||t===WAVES||t===FOG||t===STEAM;
 const ISLES=[
   {name:"Home Isle",cx:16,cy:22,rx:11.5,ry:9.5,grass:"#8fd16a",grass2:"#84c860",tree:"#4f9a46",tree2:"#3f8a3a",dens:.09,fl:.06},
   {name:"Blossom Isle",cx:45,cy:12,rx:9,ry:7,grass:"#a9dc84",grass2:"#9cd377",tree:"#f4a6c6",tree2:"#e58bb0",dens:.07,fl:.3},
@@ -211,6 +235,8 @@ setT(...KITE,GRASS);
 
 // ---- Chapter 2 islands ----
 {const I=ISLES[CLOUD];for(let y=0;y<H;y++)for(let x=0;x<W;x++){const dd=((x-I.cx)/I.rx)**2+((y-I.cy)/I.ry)**2;if(dd<3.2&&tiles[idx(x,y)]===WATER)tiles[idx(x,y)]=WIND}}
+function ring(i,t,lim){const I=ISLES[i];for(let y=0;y<H;y++)for(let x=0;x<W;x++){const dd=((x-I.cx)/I.rx)**2+((y-I.cy)/I.ry)**2;if(dd<lim&&tiles[idx(x,y)]===WATER)tiles[idx(x,y)]=t}}
+ring(CORAL,WAVES,2.6);ring(FROST,ICE,2.6);ring(MUSH,FOG,2.6);ring(EMBER,STEAM,2.6);
 const NPCS=[
   {id:"penguin",kind:"penguin",name:"Mama Penguin",x:14,y:47,star:"frost"},
   {id:"turtle",kind:"turtle",name:"Shelly",x:33,y:54,star:"coral"},
@@ -243,6 +269,24 @@ DROPS.forEach((p,i)=>ITEMS[p.join()]={type:"drop",n:i});
 function beachSpot(i,deg){const I=ISLES[i],r=deg*Math.PI/180;let last=null;for(let s=0;s<1.4;s+=.02){const x=Math.round(I.cx+Math.cos(r)*I.rx*s),y=Math.round(I.cy+Math.sin(r)*I.ry*s),t=tile(x,y);if(t===SAND)last=[x,y];if(isSea(t)&&last)break}return last}
 [[0,30],[0,70],[1,180],[1,300],[2,90],[2,210],[3,0],[5,120]].forEach(([i,a])=>{const p=beachSpot(i,a);if(p&&!ITEMS[p.join()]&&tile(p[0],p[1])===SAND)ITEMS[p.join()]={type:"glass"}});
 
+const TRINK={0:[["acorn","🌰","Acorn","A shiny acorn from Home Isle."],["apple","🍎","Apple","Crunchy, sweet and very red."]],
+  1:[["feather","🪶","Pink Feather","Soft as a whisper."],["cherry","🍒","Cherries","Two cherries holding hands."]],
+  2:[["pebble","🔮","Moon Pebble","It glows a little in the dark."],["comet","☄️","Comet Rock","It fell from the sky long, long ago."]],
+  3:[["snowflake","❄️","Forever Snowflake","A snowflake that never melts."],["mitten","🧤","Tiny Mitten","Someone very small lost this."]],
+  4:[["coral","🪸","Pink Coral","A little piece of the reef."],["pearl","🦪","Pearl","Round, white and super shiny."]],
+  5:[["mush","🍄","Tiny Mushroom","It giggles when you poke it."],["snail","🐌","Snail Shell","Empty. The snail moved into a bigger one."]],
+  6:[["coconut","🥥","Coconut","Shake it. Hear the splash?"],["pepper","🌶️","Fire Pepper","Super spicy. Don't eat it!"]],
+  7:[["puff","☁️","Cloud Puff","Squishy and light as air."],["balloon","🎈","Balloon","It floated all the way up here."]]};
+const TRINK_INFO={};Object.values(TRINK).flat().forEach(t=>TRINK_INFO[t[0]]=t);
+{const occupied=new Set([...VILLAGERS,...Object.values(FOLK).flat(),...FEST,...NPCS.map(n=>[n.x,n.y]),MIRA0,START,KITE,...BEACONS,...PETALS,XPOS,RBELLPOS,...SHROOMS].map(p=>p.join()));
+Object.entries(TRINK).forEach(([i,list])=>{i=+i;const cand=[];
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(isleOf[idx(x,y)]!==i)continue;const t=tile(x,y);if(t!==GRASS&&t!==SAND&&t!==FLOWER)continue;const k=x+","+y;if(ITEMS[k]||occupied.has(k))continue;cand.push([x,y,hash(x*3+1,y*5+2)])}
+  cand.sort((a,b)=>a[2]-b[2]);const chosen=[];
+  for(const c of cand){if(chosen.every(p=>Math.abs(p[0]-c[0])+Math.abs(p[1]-c[1])>=5))chosen.push(c);if(chosen.length>=list.length)break}
+  chosen.forEach((c,j)=>ITEMS[c[0]+","+c[1]]={type:"trinket",kind:list[j][0]});
+});}
+const TRINK_TOTAL=Object.values(ITEMS).filter(i=>i.type==="trinket").length;
+
 // ================= save =================
 const KEY="diddle-island-quest-v1";
 function fresh(){return {stage:0,form:"blob",x:START[0],y:START[1],got:{},lit:{},seen:{},f:{},introDone:false}}
@@ -253,6 +297,14 @@ const count=type=>Object.keys(S.got).filter(k=>ITEMS[k]&&ITEMS[k].type===type).l
 const litCount=()=>BEACONS.filter(b=>S.lit[b.join()]).length;
 const shroomCount=()=>SHROOMS.filter(b=>S.lit[b.join()]).length;
 const STARS=["frost","coral","mush","ember"], starCount=()=>STARS.filter(k=>S.f["star_"+k]).length;
+const trinkCount=()=>Object.keys(S.got).filter(k=>ITEMS[k]&&ITEMS[k].type==="trinket").length;
+const ABIL=[
+  {id:"glide",name:"Glide",icon:"🪁",has:()=>S.stage>=2,on:"Float over the calm sea.",off:"Finish Mira's three quests."},
+  {id:"boots",name:"Snow Boots",icon:"🥾",tile:ICE,has:()=>!!S.f.c2,on:"Hop across the ice floes around Frost Isle.",off:"Finish Chapter 1, then talk to Mira.",need:"Brrr! Thin ice. You need Snow Boots."},
+  {id:"swim",name:"Swim",icon:"🐧",tile:WAVES,has:()=>!!S.f.star_frost,on:"Swim through the giant waves around Coral Isle.",off:"Help Mama Penguin on Frost Isle.",need:"The waves are way too big! You need to learn to swim."},
+  {id:"lantern",name:"Glow Lantern",icon:"🏮",tile:FOG,has:()=>!!S.f.star_coral,on:"Light the way through the dark fog around Mushroom Isle.",off:"Find Shelly's treasure on Coral Isle.",need:"It's too dark in the fog! You need a lantern."},
+  {id:"bubble",name:"Bubble Shield",icon:"🫧",tile:STEAM,has:()=>!!S.f.star_mush,on:"Float safely through the hot steam around Ember Isle.",off:"Wake up Old Toadstool on Mushroom Isle.",need:"Ouch, hot steam! You need a Bubble Shield."},
+  {id:"super",name:"Super Glide",icon:"🌈",tile:WIND,has:()=>!!S.f.super,on:"Fly through the wild winds around Cloud Isle.",off:"Bring Mira 4 Friendship Stars.",need:"Whoosh! The wind is too strong. You need Super Glide."}];
 const GLASS_TOTAL=Object.values(ITEMS).filter(i=>i.type==="glass").length;
 const glide=()=>S.stage>=2;
 const stage1Done=()=>count("shell")>=5&&count("kite")>=1&&litCount()>=3;
@@ -266,7 +318,7 @@ const following=()=>S.stage>=2;
 function walkable(x,y,ignoreMira){
   const t=tile(x,y);
   if(t===WATER)return glide();
-  if(t===WIND)return !!S.f.super;
+  const ab=ABIL.find(a=>a.tile===t);if(ab)return ab.has();
   if(t===SAND||t===GRASS||t===PATH||t===FLOWER||t===BEACON||t===SHROOM||t===XSPOT)return true;
   return false;
 }
@@ -358,9 +410,9 @@ const VLINES=["Thank you, Diddle!","It felt like a long nap. Thanks for waking u
 
 // ---- Chapter 2 story ----
 const FOLKLINES=["You found us! Thank you, Diddle!","I was asleep in a snowdrift… or was it a seashell?","Is that a real glider cape? So cool!","Welcome to our island, little glowy friend.","I heard a star twinkle, and then I was home!"];
-function giveStar(k,place){
+function giveStar(k,place,extra=[]){
   return [N("✦ You got a Friendship Star! ✦",()=>{S.f["star_"+k]=1;sparkle=1;save();renderPanel();if(starCount()>=4)setTimeout(()=>showBanner("4 Friendship Stars! Stand next to Mira and press A."),4000)}),
-          N(`Sparkles swirl around ${place}… and the people who live here pop back home!`)];
+          N(`Sparkles swirl around ${place}… and the people who live here pop back home!`),...extra];
 }
 function npcReady(id){
   const n=NPCS.find(n=>n.id===id);if(S.f["star_"+n.star])return false;
@@ -376,7 +428,7 @@ function npcTalk(id){
   if(id==="penguin"){
     if(S.f.star_frost)return talk([K("My chicks are home and cozy. Thank you, Diddle!")]);
     if(count("chick")<3)return talk([K("Brrr! My 3 little chicks waddled off into the snow."),K(`Can you find them for me? You have ${count("chick")} of 3.`)]);
-    return talk([K("My babies! You found every one!"),N("The chicks hop out of the Diddle's hood and snuggle up to their mama."),K("Please take this. It's my Friendship Star."),...giveStar("frost","Frost Isle")]);
+    return talk([K("My babies! You found every one!"),N("The chicks hop out of the Diddle's hood and snuggle up to their mama."),K("Please take this. It's my Friendship Star."),...giveStar("frost","Frost Isle",[K("You helped my family, so I'll teach you to swim like a penguin!"),N("✦ You learned to SWIM! ✦ Now you can swim through the giant waves around Coral Isle, east of here.")])]);
   }
   if(id==="turtle"){
     if(S.f.star_coral)return talk([K("That was the best treasure hunt ever. Thank you!")]);
@@ -386,7 +438,7 @@ function npcTalk(id){
   if(id==="toad"){
     if(S.f.star_mush)return talk([K("Glow, glow, glow! Thanks, little Diddle.")]);
     if(shroomCount()<5)return talk([K("Yaaawn… it's so dark here… I can't wake up…"),K(`Light the 5 glow mushrooms… then maybe… zzz… (${shroomCount()} of 5 lit)`)]);
-    return talk([K("Ahh! What lovely light! I'm wide awake now!"),K("For you, my bright friend: a Friendship Star."),...giveStar("mush","Mushroom Isle")]);
+    return talk([K("Ahh! What lovely light! I'm wide awake now!"),K("For you, my bright friend: a Friendship Star."),...giveStar("mush","Mushroom Isle",[K("And take this magic bubble mushroom. Blow on it!"),N("✦ You got the BUBBLE SHIELD! ✦ Now you can float through the hot steam around Ember Isle, north of here.")])]);
   }
   if(id==="bear"){
     if(S.f.star_ember)return talk([K("Come back any time for a warm cup of cocoa!")]);
@@ -409,9 +461,16 @@ function miraTalk2(){
     M_("Our friends on the far islands are still missing: Frost Isle, Coral Isle, Mushroom Isle and Ember Isle."),
     M_("On each island an animal keeper needs help. Help them and they'll give you a Friendship Star."),
     M_("And with 4 Friendship Stars, I can sew a SUPER GLIDE cape!"),
-    M_("Then we can fly through the wild winds around Cloud Isle. Let's go! The map shows where to look.",()=>{S.f.c2=1;save()})
+    M_("Then we can fly through the wild winds around Cloud Isle."),
+    M_("But it won't be easy. Every island is guarded: thick ice, giant waves, dark fog and hot steam."),
+    M_("Grandpa made you something to start with. Here!"),
+    N("✦ You got SNOW BOOTS! ✦ Now you can hop across the ice around Frost Isle, south of Home Isle.",()=>{S.f.c2=1;save()}),
+    M_("Maybe each keeper we help will give us something new. Let's go!")
   ]);
-  if(starCount()<4)return talk([M_(`We have ${starCount()} of 4 Friendship Stars. The map shows where to go next!`)]);
+  if(starCount()<4){
+    const next=!S.f.star_frost?"Next is Frost Isle, south of Home Isle. Your Snow Boots work on the ice!":!S.f.star_coral?"Next is Coral Isle, east of Frost Isle. Now you can swim through the waves!":!S.f.star_mush?"Next is Mushroom Isle, far to the east. Your Glow Lantern lights up the fog!":"Next is Ember Isle, north of Mushroom Isle. Your Bubble Shield keeps you safe from the steam!";
+    return talk([M_(`We have ${starCount()} of 4 Friendship Stars.`),M_(next)]);
+  }
   if(!S.f.super)return talk([
     M_("Four Friendship Stars! They feel so warm and sparkly."),
     M_("Hold still… stitch, stitch… SHINE!"),
@@ -422,7 +481,7 @@ function miraTalk2(){
   talk([M_("Best. Day. Ever. Want to fly around some more?")]);
 }
 function digTreasure(){
-  talk([N("You dig and dig and dig…"),N("CLUNK! A treasure chest!"),N("Inside is a glowing Friendship Star and a note: “For whoever helps a turtle.”"),...giveStar("coral","Coral Isle")]);
+  talk([N("You dig and dig and dig…"),N("CLUNK! A treasure chest!"),N("Inside is a glowing Friendship Star and a note: “For whoever helps a turtle.”"),...giveStar("coral","Coral Isle",[N("Wait, there's something else in the chest… a Glow Lantern!"),N("✦ You got the GLOW LANTERN! ✦ Now you can find your way through the dark fog around Mushroom Isle, far to the east.")])]);
 }
 function rainbowBell(){
   if(S.f.festival)return talk([N("The Rainbow Bell sparkles in every color.")]);
@@ -470,7 +529,7 @@ function tryMove(dir){
   if(interactAt(nx,ny))return;
   if(following()&&MIRA.x===nx&&MIRA.y===ny){}else if(!walkable(nx,ny)){
     if(tile(nx,ny)===WATER&&performance.now()-lastBanner>2800)showBanner("The sea is too big to swim. If only you could glide…");
-    else if(tile(nx,ny)===WIND&&performance.now()-lastBanner>2800)showBanner("Whoosh! The wind is too strong. You need Super Glide.");
+    else{const ab=ABIL.find(a=>a.tile===tile(nx,ny));if(ab&&performance.now()-lastBanner>2800)showBanner(ab.icon+" "+ab.need)}
     return;
   }
   const ox=P.x,oy=P.y;
@@ -489,6 +548,8 @@ function onEnter(){
     if(it.type==="bean")showBanner(`Cocoa bean! ${count("bean")} of 3`);
     if(it.type==="drop")showBanner(`Rainbow Drop! ${count("drop")} of 7`);
     if(it.type==="glass")showBanner(`Sea glass! ${count("glass")} of ${GLASS_TOTAL}`);
+    if(it.type==="trinket"){const ti=TRINK_INFO[it.kind];showBanner(`${ti[1]} ${ti[2]} went into your backpack!`)}
+    document.getElementById("bbtn").classList.add("new");
     save();afterProgress(it.type);
   }
   if(tile(P.x,P.y)===BEACON&&!S.lit[k]){
@@ -510,6 +571,7 @@ function afterProgress(type){
   if(type==="bean"&&count("bean")>=3)later("All 3 beans! Bring them to Bo the Baker.");
   if(type==="shroom"&&shroomCount()>=5)later("Every mushroom is glowing! Wake up Old Toadstool.");
   if(type==="drop"&&count("drop")>=7)later("All 7 Rainbow Drops! Ring the Rainbow Bell.");
+  if(type==="trinket"&&trinkCount()>=TRINK_TOTAL)later("You found every island treasure! Your backpack is full of goodies.");
   if(type==="glass"&&count("glass")>=GLASS_TOTAL)later("All the sea glass! Now your Diddle leaves a sparkle trail.");
   if(S.stage===1&&stage1Done())setTimeout(()=>showBanner("All three done! Go back to Mira at the lighthouse."),1400);
   if(S.stage===2&&count("petal")>=4){
@@ -518,17 +580,62 @@ function afterProgress(type){
   renderPanel();
 }
 function pressA(){
+  if(!bagEl.hidden){toggleBag(false);return}
   if(!dlg.hidden){advance();return}
   const [dx,dy]=DIRS[P.dir];
   if(following()&&Math.abs(MIRA.x-P.x)+Math.abs(MIRA.y-P.y)<=1){miraTalk();return}
   interactAt(P.x+dx,P.y+dy);
 }
 
+// ================= backpack =================
+const bagEl=document.getElementById("bag");
+function bagItems(){
+  const L=[],add=(icon,name,n,desc)=>{if(n>0)L.push({icon,name,n,desc})};
+  if(S.stage<2){add("🐚","Glowshells",count("shell"),"Sparkly shells from the beaches. Mira needs 5.");add("🪁","Mira's Kite",count("kite"),"Mira's lost kite. Bring it back to her!")}
+  if(S.stage>=2&&S.stage<4)add("🌙","Moon Petals",count("petal"),"Petals that hum like a song. The bell on Star Isle needs 4.");
+  if(!S.f.star_frost)add("🐧","Penguin Chicks",count("chick"),"Snug and warm in your hood. Bring them to Mama Penguin.");
+  if(!S.f.star_coral)add("🗺️","Map Pieces",count("map"),"Pieces of Shelly's treasure map. She needs all 3.");
+  if(!S.f.cocoa&&!S.f.note&&!S.f.star_ember)add("🫘","Cocoa Beans",count("bean"),"Bo the Baker needs 3 to make hot cocoa.");
+  if(S.f.cocoa)add("☕","Hot Cocoa",1,"Still warm! Bring it to Grandpa by the lighthouse on Home Isle.");
+  if(S.f.note)add("✉️","Thank-you Note",1,"From Grandpa to Bo the Baker on Ember Isle.");
+  if(!S.f.festival)add("💧","Rainbow Drops",count("drop"),"The Rainbow Bell on Cloud Isle needs all 7 colors.");
+  add("⭐","Friendship Stars",starCount(),"Gifts from the island keepers. Mira needs 4.");
+  add("💎","Sea Glass",count("glass"),`Smooth and shiny. Find all ${GLASS_TOTAL} for a surprise!`);
+  Object.values(TRINK).flat().forEach(t=>add(t[1],t[2],Object.keys(S.got).filter(k=>ITEMS[k]&&ITEMS[k].type==="trinket"&&ITEMS[k].kind===t[0]).length,t[3]));
+  return L;
+}
+function fillSlots(el,list,empty){
+  el.innerHTML="";
+  if(!list.length){const p=document.createElement("p");p.className="snote";p.style.margin="0";p.textContent=empty;el.appendChild(p);return}
+  list.forEach(it=>{const b=document.createElement("button");b.type="button";b.className="slot";
+    const i=document.createElement("span");i.className="ico";i.textContent=it.icon;
+    const nm=document.createElement("span");nm.className="nm";nm.textContent=it.name;b.append(i,nm);
+    if(it.n>1){const c=document.createElement("span");c.className="cnt";c.textContent="×"+it.n;b.appendChild(c)}
+    b.onclick=()=>{document.getElementById("bagDesc").textContent=it.icon+" "+it.name+": "+it.desc};el.appendChild(b)});
+}
+function renderBag(){
+  fillSlots(document.getElementById("gear"),ABIL.filter(a=>a.has()).map(a=>({icon:a.icon,name:a.name,n:1,desc:a.on})),"No gear yet. Help your friends to earn some!");
+  fillSlots(document.getElementById("stuff"),bagItems(),"Empty! Walk over sparkly things to pick them up.");
+  document.getElementById("bagDesc").textContent="Tap something to look at it.";
+  document.getElementById("bagCount").textContent=`Island treasures found: ${trinkCount()} of ${TRINK_TOTAL}`;
+}
+function toggleBag(open){
+  const o=open===undefined?bagEl.hidden:open;
+  if(o&&!dlg.hidden)return;
+  bagEl.hidden=!o;held.clear();
+  if(o){renderBag();document.getElementById("bbtn").classList.remove("new");document.getElementById("bagClose").focus()}
+}
+document.getElementById("bbtn").addEventListener("click",()=>toggleBag());
+document.getElementById("bagClose").addEventListener("click",()=>toggleBag(false));
+
 // input
 const KEYMAP={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",w:"up",s:"down",a:"left",d:"right",W:"up",S:"down",A:"left",D:"right"};
 addEventListener("keydown",e=>{
   if(e.target.closest&&e.target.closest("input,textarea"))return;
   if(KEYMAP[e.key]){e.preventDefault();held.add(KEYMAP[e.key]);lastDir=KEYMAP[e.key]}
+  if((e.key==="b"||e.key==="B"||e.key==="i"||e.key==="I")&&!e.repeat){toggleBag();return}
+  if(e.key==="Escape"&&!bagEl.hidden){toggleBag(false);return}
+  if(!bagEl.hidden)return;
   if(e.key===" "||e.key==="Enter"){if(e.target.tagName==="BUTTON"&&e.target.id!=="abtn")return;e.preventDefault();if(!e.repeat)pressA()}
 });
 addEventListener("keyup",e=>{if(KEYMAP[e.key])held.delete(KEYMAP[e.key])});
@@ -559,6 +666,10 @@ function drawGround(x,y,sx,sy){
     const wy=sy+12+hash(y,x)*16;ctx.moveTo(sx+6+Math.sin(ph)*4,wy);ctx.quadraticCurveTo(sx+14+Math.sin(ph)*4,wy-4,sx+22+Math.sin(ph)*4,wy);ctx.stroke();
     if(t===WIND){ctx.fillStyle="rgba(225,238,255,.3)";ctx.fillRect(sx,sy,T,T);ctx.strokeStyle="rgba(255,255,255,.85)";ctx.lineWidth=2.5;const o=(time*110+hash(x,y)*60)%(T+30)-15;
       ctx.beginPath();ctx.moveTo(sx+o-14,sy+12);ctx.quadraticCurveTo(sx+o,sy+5,sx+o+10,sy+13);ctx.stroke();ctx.beginPath();ctx.moveTo(sx+o-22,sy+29);ctx.lineTo(sx+o-4,sy+29);ctx.stroke()}
+    if(t===ICE){ctx.fillStyle="rgba(235,248,255,.35)";ctx.fillRect(sx,sy,T,T);const h1=hash(x,y),h2=hash(y,x);ctx.fillStyle="#f4fbff";ctx.beginPath();ctx.moveTo(sx+5+h1*6,sy+7);ctx.lineTo(sx+30-h2*6,sy+4+h2*4);ctx.lineTo(sx+36,sy+23);ctx.lineTo(sx+22,sy+35-h1*4);ctx.lineTo(sx+4,sy+27);ctx.closePath();ctx.fill();ctx.strokeStyle="#b9dcf2";ctx.lineWidth=2;ctx.stroke()}
+    if(t===WAVES){ctx.fillStyle="rgba(15,55,130,.4)";ctx.fillRect(sx,sy,T,T);const o=Math.sin(time*3+x*.8+y*.5)*4;ctx.strokeStyle="#ffffff";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(sx+1,sy+25+o);ctx.quadraticCurveTo(sx+11,sy+7+o,sx+21,sy+20+o);ctx.quadraticCurveTo(sx+30,sy+11+o,sx+39,sy+25+o);ctx.stroke()}
+    if(t===FOG){ctx.fillStyle="rgba(40,30,70,.6)";ctx.fillRect(sx,sy,T,T);ctx.fillStyle="rgba(185,175,215,.35)";const o=(time*12+hash(x,y)*40)%40;ctx.beginPath();ctx.arc(sx+o,sy+14+hash(y,x)*12,12,0,7);ctx.fill()}
+    if(t===STEAM){ctx.fillStyle="rgba(240,120,60,.3)";ctx.fillRect(sx,sy,T,T);for(let k=0;k<2;k++){const ph=(time*.8+hash(x+k,y)*3)%1;ctx.fillStyle=`rgba(255,255,255,${.65*(1-ph)})`;ctx.beginPath();ctx.arc(sx+10+k*18+Math.sin(time*2+k)*3,sy+32-ph*28,5+ph*6,0,7);ctx.fill()}}
     return;
   }
   const si=isleOf[idx(x,y)];
@@ -642,6 +753,7 @@ function drawObject(x,y,sx,sy){
     if(it.type==="bean"){ctx.fillStyle="#6b3e22";ctx.beginPath();ctx.ellipse(0,0,6,9,.4,0,7);ctx.fill();ctx.strokeStyle="#a8704a";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-2,-6);ctx.quadraticCurveTo(2,0,-1,6);ctx.stroke()}
     if(it.type==="drop"){const cols=["#ff6b6b","#ffa94d","#ffe066","#69db7c","#4dabf7","#9775fa","#f783ac"];ctx.fillStyle=cols[it.n%7];ctx.beginPath();ctx.moveTo(0,-11);ctx.quadraticCurveTo(9,2,0,9);ctx.quadraticCurveTo(-9,2,0,-11);ctx.fill();ctx.fillStyle="rgba(255,255,255,.7)";ctx.beginPath();ctx.arc(-2,1,2,0,7);ctx.fill()}
     if(it.type==="glass"){ctx.fillStyle=["#7fe0c9","#8ec5ff","#b9f0a0"][(x+y)%3];ctx.beginPath();ctx.moveTo(-6,-5);ctx.lineTo(5,-7);ctx.lineTo(8,3);ctx.lineTo(-2,7);ctx.lineTo(-8,2);ctx.fill();ctx.fillStyle="rgba(255,255,255,.6)";ctx.fillRect(-3,-3,4,2)}
+    if(it.type==="trinket"){ctx.font="21px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(TRINK_INFO[it.kind][1],0,0);ctx.textBaseline="alphabetic"}
     if(it.type==="petal"){ctx.fillStyle="#e8f4ff";ctx.beginPath();ctx.ellipse(0,0,6,11,.5,0,7);ctx.fill();ctx.fillStyle="#bfe0ff";ctx.beginPath();ctx.ellipse(1,1,2.5,6,.5,0,7);ctx.fill()}
     ctx.restore();
   }
@@ -691,7 +803,7 @@ function lerp(a,b,t){return a+(b-a)*t}
 function frame(now){
   const dt=Math.min(.05,(now-(frame.last||now))/1000);frame.last=now;time+=dt;
   // movement
-  const busy=!dlg.hidden;
+  const busy=!dlg.hidden||!bagEl.hidden;
   if(P.t<1){P.t=Math.min(1,P.t+dt/(isSea(tile(P.x,P.y))?.13:.16));if(P.t>=1)onEnter()}
   if(MIRA.t<1)MIRA.t=Math.min(1,MIRA.t+dt/.16);
   if(!busy&&P.t>=1&&S.introDone){const d=held.has(lastDir)?lastDir:[...held][0];if(d)tryMove(d)}
@@ -725,6 +837,9 @@ function frame(now){
     ents.filter(e=>e.row===y).forEach(e=>e.draw());
   }
   // effects
+  {const pt=tile(P.x,P.y),px=P.rx*T-camX+20,py=P.ry*T-camY+16;
+   if(pt===FOG){const g=ctx.createRadialGradient(px,py,4,px,py,70);g.addColorStop(0,"rgba(255,210,120,.55)");g.addColorStop(1,"rgba(255,210,120,0)");ctx.fillStyle=g;ctx.fillRect(px-70,py-70,140,140)}
+   if(pt===STEAM){ctx.strokeStyle="rgba(190,235,255,.9)";ctx.lineWidth=2.5;ctx.fillStyle="rgba(190,235,255,.18)";ctx.beginPath();ctx.arc(px,py,26,0,7);ctx.fill();ctx.stroke();ctx.fillStyle="rgba(255,255,255,.8)";ctx.beginPath();ctx.arc(px-10,py-12,4,0,7);ctx.fill()}}
   if(GLASS_TOTAL&&count("glass")>=GLASS_TOTAL&&P.t<1&&Math.random()<.6)trail.push({x:P.rx*T+20+(Math.random()-.5)*16,y:P.ry*T+30,t:0,h:Math.random()*360});
   trail.forEach(p=>{p.t+=dt;ctx.fillStyle=`hsla(${p.h},90%,72%,${Math.max(0,1-p.t)})`;ctx.font="13px sans-serif";ctx.textAlign="center";ctx.fillText("✦",p.x-camX,p.y-camY-p.t*12)});trail=trail.filter(p=>p.t<1);
   if(S.f.festival){ctx.save();ctx.globalAlpha=.2;const rc=["#ff6b6b","#ffa94d","#ffe066","#69db7c","#4dabf7","#9775fa"];ctx.lineWidth=9;rc.forEach((c,k)=>{ctx.strokeStyle=c;ctx.beginPath();ctx.arc(cv.width/2,cv.height+80,cv.width*.6-k*9,Math.PI,0);ctx.stroke()});ctx.restore()}
@@ -739,7 +854,7 @@ function frame(now){
 // ================= minimap + panel =================
 const mc=document.getElementById("map"),mx=mc.getContext("2d");
 const mapBase=document.createElement("canvas");mapBase.width=W*5;mapBase.height=H*5;
-(function(){const m=mapBase.getContext("2d");for(let y=0;y<H;y++)for(let x=0;x<W;x++){const t=tile(x,y);const si=isleOf[idx(x,y)];m.fillStyle=t===WATER?"#4fa8d8":t===WIND?"#b7d6ec":t===SAND?(si>=0&&ISLES[si].sand||"#f1dfa6"):t===TREE||t===BIGTREE?ISLES[Math.max(0,isleOf[idx(x,y)])].tree2:t===HOUSE?"#e2725b":t===LIGHT?"#ffffff":grassCol(x,y);m.fillRect(x*5,y*5,5,5)}})();
+(function(){const m=mapBase.getContext("2d");for(let y=0;y<H;y++)for(let x=0;x<W;x++){const t=tile(x,y);const si=isleOf[idx(x,y)];m.fillStyle=t===WATER?"#4fa8d8":t===WIND?"#b7d6ec":t===ICE?"#dff1fb":t===WAVES?"#2c68ad":t===FOG?"#5b5478":t===STEAM?"#e79a6d":t===SAND?(si>=0&&ISLES[si].sand||"#f1dfa6"):t===TREE||t===BIGTREE?ISLES[Math.max(0,isleOf[idx(x,y)])].tree2:t===HOUSE?"#e2725b":t===LIGHT?"#ffffff":grassCol(x,y);m.fillRect(x*5,y*5,5,5)}})();
 function drawMap(){
   const sx=mc.width/W,sy=mc.height/H;
   mx.drawImage(mapBase,0,0,mc.width,mc.height);
@@ -779,14 +894,11 @@ function renderPanel(){
   }
   if(S.stage>=2&&S.stage<4)q.push([`Glide to Blossom Isle for Moon Petals (${count("petal")} of 4)`,count("petal")>=4]);
   if(S.stage===3)q.push(["Ring the giant bell on Star Isle",false]);
+  if(TRINK_TOTAL)q.push([`Bonus: fill your backpack with island treasures (${trinkCount()} of ${TRINK_TOTAL})`,trinkCount()>=TRINK_TOTAL]);
   if(S.stage>=2&&GLASS_TOTAL)q.push([`Bonus: find sea glass on the beaches (${count("glass")} of ${GLASS_TOTAL})`,count("glass")>=GLASS_TOTAL]);
   document.getElementById("quests").innerHTML=q.map(([t,d])=>`<li class="${d?"done":""}"><i>${d?"✓":""}</i><span>${t}</span></li>`).join("");
-  const chip=document.getElementById("glideChip"),note=document.getElementById("glideNote");
-  chip.className="chip "+(glide()?"on":"locked");chip.textContent=glide()?"Unlocked":"Locked";
-  const sc=document.getElementById("superChip");sc.className="chip "+(S.f.super?"on":"locked");sc.textContent=S.f.super?"Unlocked":"Locked";
-  document.getElementById("superNote").textContent=S.f.super?"Fly right through the strong winds around Cloud Isle.":"Bring Mira 4 Friendship Stars.";
+  document.getElementById("abil").innerHTML=ABIL.map(a=>`<div class="ability" style="margin-top:8px"><span>${a.icon} ${a.name}</span><span class="chip ${a.has()?"on":"locked"}">${a.has()?"Unlocked":"Locked"}</span></div><p class="abil-note">${a.has()?a.on:a.off}</p>`).join("");
   document.getElementById("stars").textContent="★".repeat(starCount())+"☆".repeat(4-starCount());
-  note.textContent=glide()?"Walk onto the water and you float right over it with your cape.":"Finish Mira's three quests to learn it.";
 }
 
 // ================= new game =================
@@ -891,6 +1003,7 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden)pushCloud()
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 
 renderPanel();
+if(S.introDone&&!S.f.bagTip){S.f.bagTip=1;setTimeout(()=>showBanner("New! Tap 🎒 to open your backpack."),5200)}
 if(S.stage>=4&&!S.f.c2&&S.introDone)setTimeout(()=>showBanner("New islands appeared! Stand next to Mira and press A."),2600);
 if(!S.introDone){intro()}else{showBanner(ISLES[Math.max(0,curIsle)].name,true)}
 requestAnimationFrame(frame);
